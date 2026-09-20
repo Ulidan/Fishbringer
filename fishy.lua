@@ -7,7 +7,8 @@ local L = namespace.L 				--localization
 local version = C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")
 local addoninfo = 'v'..version
 local _,_,_,interface = GetBuildInfo()
-local classicEra = (interface>=10000 and interface<12000)
+local classicEra = (interface>=10000 and interface<20000)
+local forever = (interface>=16000 and interface<20000)
 local classicTBC = (interface>=20000 and interface<30000)
 local classicWrath = (interface>=30000 and interface<40000)
 local classicCata = (interface>=40000 and interface<50000)
@@ -18,8 +19,7 @@ local areaTable = {}
 
 fb:RegisterEvent"PLAYER_ENTERING_WORLD"
 fb:RegisterEvent"ADDON_LOADED"
-fb:RegisterEvent"COMBAT_LOG_EVENT"
-fb:RegisterEvent"SKILL_LINES_CHANGED"
+fb:RegisterEvent"CHAT_MSG_SKILL"
 fb:RegisterEvent"LOOT_READY"
 fb:RegisterEvent"LOOT_CLOSED"
 fb:RegisterEvent"ZONE_CHANGED_NEW_AREA"
@@ -371,13 +371,22 @@ local function UpdateCatchInfo()
 end
 
 local function GetFishingSkill()
-	for i = 1, GetNumSkillLines() do
-		local skillName, _, _, skillRank, _, skillModifier, skillMaxRank, _, _, _, _, _, _= GetSkillLineInfo(i)
-		if skillName == L["Fishing"] then 
-			return skillRank, skillModifier, skillMaxRank
+	if forever then
+		local fishingIndex = select(4,GetProfessions())
+		if fishingIndex then
+			local _,_,skillLevel, maxSkillLevel, _,_,_,skillModifier = GetProfessionInfo(fishingIndex)
+			return skillLevel, skillModifier, maxSkillLevel
+		else
+			return
+		end
+	else
+		for i = 1, GetNumSkillLines() do
+			local skillName, _, _, skillRank, _, skillModifier, skillMaxRank, _, _, _, _, _, _= GetSkillLineInfo(i)
+			if skillName == L["Fishing"] then 
+				return skillRank, skillModifier, skillMaxRank
+			end
 		end
 	end
-	return
 end
 
 local function UpdateSkill(forceResetFishCounter)
@@ -625,8 +634,10 @@ local function InitializeFrame()
 	end
 end
 
-local function UpdateFishingSkill()
-	return UpdateSkill(false)
+local function UpdateFishingSkill(self, event, text)
+	if string.find(text,"Fishing") then
+		return UpdateSkill(false)
+	end
 end
 
 fb:SetScript("OnEvent", function(self, event, ...)
@@ -646,8 +657,7 @@ fb.ADDON_LOADED = function(self, event, addon)
 	InitializeFrame()
 end
 
-fb.COMBAT_LOG_EVENT = UpdateFishingSkill
-fb.SKILL_LINES_CHANGED = UpdateFishingSkill
+fb.CHAT_MSG_SKILL = UpdateFishingSkill
 fb.LOOT_READY = IncrementFishCount
 fb.LOOT_CLOSED = LootClosed
 fb.ZONE_CHANGED_NEW_AREA = UpdateCatchInfo
