@@ -729,7 +729,8 @@ local function ShowHelp()
 	Print(L["- /fishbringer title - Enables/disables title."])
 end
 
-SlashCmdList["FISHBRINGER"] = function(arg)
+SlashCmdList["FISHBRINGER"] = function(cmdArg)
+	local arg = strlower(cmdArg)
 	if arg == "align" then
 		CycleAlignment()
 	elseif arg == "show" or arg == "hide" then
