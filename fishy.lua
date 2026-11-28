@@ -503,6 +503,16 @@ local function ToggleFishCount()
 	end
 end
 
+local function toggleTitle()
+	if db[char].isTitleShown then
+		Fishbringer.title:Hide()
+		db[char].isTitleShown = false
+	else
+		Fishbringer.title:Show()
+		db[char].isTitleShown = true
+	end
+end
+
 local function getForeverItemsSkillMod()
 	local link
 	local stats
@@ -554,6 +564,7 @@ local function InitializeDB(resetDatabase)
 			maxFishingSkill = 0,
 			isShown = false,
 			isFishCountShown = true,
+			isTitleShown = true,
 			alignment = "LEFT",
 			isGradiant = true,
 		}
@@ -671,6 +682,9 @@ local function InitializeFrame()
 	if not db[char].isFishCountShown then
 		Fishbringer.fishCount:Hide()
 	end
+	if not db[char].isTitleShown then
+		Fishbringer.title:Hide()
+	end
 end
 
 local function UpdateFishingSkill(self, event, text)
@@ -712,25 +726,27 @@ local function ShowHelp()
 	Print(L["- /fishbringer count - Toggles fish count visibility."])
 	Print(L["- /fishbringer reset - Resets the fish database."])
 	Print(L["- /fishbringer color - Enables/disables gradient color."])
+	Print(L["- /fishbringer title - Enables/disables title."])
 end
 
 SlashCmdList["FISHBRINGER"] = function(arg)
 	if arg == "align" then
-		return CycleAlignment()
+		CycleAlignment()
 	elseif arg == "show" or arg == "hide" then
-		return Toggle()
+		Toggle()
 	elseif arg == "count" then
-		return ToggleFishCount()
+		ToggleFishCount()
 	elseif arg == "reset" then
 		InitializeDB(true)
 		UpdateSkill(true)
 		UpdateCatchInfo()
-		return
 	elseif arg == "color" then
 		toggleColor()
-		return
+	elseif arg == "title" then
+		toggleTitle()
+	else
+		ShowHelp()
 	end
-	return ShowHelp()
 end
 
 SLASH_FISHBRINGER1 = "/fishbringer"
