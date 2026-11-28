@@ -15,11 +15,13 @@ local classicCata = (interface>=40000 and interface<50000)
 local classicMoP = (interface>=50000 and interface<60000)
 local junkCatching = (interface>=30000 and interface<60000) -- Wrath -> MoP
 local areaTable = {}
+local foreverItemsSkillMod = 0
 
 
 fb:RegisterEvent"PLAYER_ENTERING_WORLD"
 fb:RegisterEvent"ADDON_LOADED"
 fb:RegisterEvent"CHAT_MSG_SKILL"
+fb:RegisterEvent"SKILL_LINES_CHANGED"
 fb:RegisterEvent"LOOT_READY"
 fb:RegisterEvent"LOOT_CLOSED"
 fb:RegisterEvent"ZONE_CHANGED_NEW_AREA"
@@ -161,6 +163,7 @@ local zones = {
 	[1952] = 355,
 	[1953] = 380,
 	[1954] = -20,
+	[2521] = -70, --Zephras Isle
 }
 local subzones = {
 	[297] = 205,
@@ -226,19 +229,20 @@ local function GetNumFishToLevel(skillRank)
 	local expScale=75
 	local numFishToLevel
 	if skillRank <= 300 then
-		numFishToLevel=math.ceil(skillRank / classicScale)-2
+		numFishToLevel=(skillRank-50) / 25
 		if numFishToLevel < 1 then
 			numFishToLevel = 1
 		end
 	else
-		numFishToLevel=math.ceil((skillRank-315)/expScale)+10
+		numFishToLevel=math.floor((skillRank-315)/expScale)+10
 	end
 
 	return numFishToLevel
 end	
 
+local resetCounterTime
 local function UpdateFishCount(shouldIncrement)
-	if shouldIncrement and IsFishingLoot() then
+	if shouldIncrement and IsFishingLoot() and (resetCounterTime == nil or resetCounterTime < GetTime()-0.5) then
 		db[char].fishCaught = db[char].fishCaught + 1
 	end
 
@@ -399,32 +403,39 @@ local function UpdateSkill(forceResetFishCounter)
 		return
 	end
 
+	local totalSkillModifier = foreverItemsSkillMod + skillModifier
+
 	db[char].maxFishingSkill = skillMaxRank
 
 	local fishNeededText = ""
 	local skillRankText = skillRank
 
 	local fishNeeded = GetNumFishToLevel(skillRank)
+	local iFishNeeded = math.floor(fishNeeded+0.5)
 	local strFishNeeded
 	if skillRank ~= skillMaxRank then
 		skillRankText = string.format("%d(%d)", skillRank, skillMaxRank)
-		if fishNeeded>1 then
-			if fishNeeded<10 then
-				strFishNeeded = string.format("%d-%d",fishNeeded-1, fishNeeded)
+		if not classicMoP then
+			if skillRank>50 then
+				if iFishNeeded == 1 then
+					strFishNeeded = string.format("%d+",iFishNeeded)
+				else
+					strFishNeeded = string.format("≈%d",iFishNeeded)
+				end
 			else
-				strFishNeeded = string.format("%d-%d",fishNeeded-1, fishNeeded+1)
+				strFishNeeded = string.format("%d", iFishNeeded)
 			end
-		else
-			strFishNeeded = string.format("%d", fishNeeded)
+			fishNeededText = string.format(L["\n%%%d chance to skill up (%s Fish)"], 100/fishNeeded, strFishNeeded)
 		end
-		fishNeededText = classicMoP and "" or string.format(L["\n%s fish needed to skill up"], strFishNeeded)
 	end
 
 	local skillModifierText = ""
-	if skillModifier > 0 then
-		skillModifierText = string.format("+%d = %d", skillModifier, skillRank+skillModifier)
+	if totalSkillModifier > 0 then
+		skillModifierText = (foreverItemsSkillMod>0 and string.format(" +%d|TInterface\\Icons\\Inv_fishingpole_01:0|t", foreverItemsSkillMod) or "") ..
+			(skillModifier>0 and (string.format(" +%d", skillModifier) .. (forever and "|TInterface\\Icons\\Inv_misc_food_26:0|t" or "")) or "") ..
+			string.format(" = %d", skillRank+totalSkillModifier)
 	end
-		
+
 	Fishbringer.content:SetFormattedText(
 		L["%s%s fishing skill%s"],
 		skillRankText,
@@ -438,8 +449,8 @@ local function UpdateSkill(forceResetFishCounter)
 		UpdateCatchInfo()
 	end
 	
-	if db[char].fishingBuff ~= skillModifier then
-		db[char].fishingBuff = skillModifier
+	if db[char].fishingBuff ~= totalSkillModifier then
+		db[char].fishingBuff = totalSkillModifier
 		UpdateCatchInfo()
 	end
 end
@@ -487,9 +498,32 @@ local function ToggleFishCount()
 	end
 end
 
-local function CheckForFishingPole() 
+local function getForeverItemsSkillMod()
+	local link
+	local stats
+	local skill
+	local totalSkill = 0
+	for slot = 1,18 do
+		link = GetInventoryItemLink("player", slot)
+		if link then
+			stats = C_Item.GetItemStats(link)
+			if stats then
+				skill = stats.ITEM_MOD_FISHING_SHORT
+				if skill then
+					totalSkill = totalSkill + skill
+				end
+			end
+		end
+	end
+	return totalSkill
+end
+
+local function CheckForFishingPole()
 	local itemid = GetInventoryItemID("player",INVSLOT_MAINHAND)
 	if itemid and fishingpoles[itemid] then
+		if forever then
+			foreverItemsSkillMod = getForeverItemsSkillMod()
+		end
 		Update()
 		Fishbringer:Show()
 		db[char].isShown = true
@@ -515,7 +549,7 @@ local function InitializeDB(resetDatabase)
 			maxFishingSkill = 0,
 			isShown = false,
 			isFishCountShown = true,
-			alignment = "RIGHT",
+			alignment = "LEFT",
 			isGradiant = true,
 		}
 	end
@@ -553,7 +587,7 @@ local function InitializeFrame()
 	Fishbringer:SetMovable(true)
 	Fishbringer:SetUserPlaced(true)
 	Fishbringer:SetHeight(150)
-	Fishbringer:SetWidth(250)
+	Fishbringer:SetWidth(255)
 	Fishbringer:SetBackdrop({
 		bgFile = "Interface\\ChatFrame\\ChatFrameBackground", 
 		tile = true, 
@@ -635,7 +669,8 @@ local function InitializeFrame()
 end
 
 local function UpdateFishingSkill(self, event, text)
-	if string.find(text,"Fishing") then
+	if event == "SKILL_LINES_CHANGED" or (event == "CHAT_MSG_SKILL" and text and string.find(text,"Fishing")) then
+		resetCounterTime = GetTime()
 		return UpdateSkill(false)
 	end
 end
@@ -658,6 +693,7 @@ fb.ADDON_LOADED = function(self, event, addon)
 end
 
 fb.CHAT_MSG_SKILL = UpdateFishingSkill
+fb.SKILL_LINES_CHANGED = UpdateFishingSkill
 fb.LOOT_READY = IncrementFishCount
 fb.LOOT_CLOSED = LootClosed
 fb.ZONE_CHANGED_NEW_AREA = UpdateCatchInfo
