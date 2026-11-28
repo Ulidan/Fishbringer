@@ -425,7 +425,7 @@ local function UpdateSkill(forceResetFishCounter)
 			else
 				strFishNeeded = string.format("%d", iFishNeeded)
 			end
-			fishNeededText = string.format(L["\n%%%d chance to skill up (%s Fish)"], 100/fishNeeded, strFishNeeded)
+			fishNeededText = string.format(L["%%%d chance to skill up (%s Fish)"], 100/fishNeeded, strFishNeeded)
 		end
 	end
 
@@ -437,11 +437,15 @@ local function UpdateSkill(forceResetFishCounter)
 	end
 
 	Fishbringer.content:SetFormattedText(
-		L["%s%s fishing skill%s"],
+		L["%s%s fishing skill"],
 		skillRankText,
-		skillModifierText,
+		skillModifierText
+	)
+
+	Fishbringer.fishNeeded:SetText(
 		fishNeededText
 	)
+
 
 	if forceResetFishCounter or db[char].fishingSkill ~= skillRank then
 		db[char].fishingSkill = skillRank
@@ -474,6 +478,7 @@ local function CycleAlignment()
 	Fishbringer.zoneInfo:SetJustifyH(db[char].alignment)
 	Fishbringer.catchRate:SetJustifyH(db[char].alignment)
 	Fishbringer.content:SetJustifyH(db[char].alignment)
+	Fishbringer.fishNeeded:SetJustifyH(db[char].alignment)
 	Fishbringer.fishCount:SetJustifyH(db[char].alignment)
 end
 
@@ -575,6 +580,18 @@ local function toggleColor()
 	setTitleText()
 end
 
+local function createTextLine(relativeTo)
+	local fs = Fishbringer:CreateFontString(nil, "OVERLAY")
+	fs:SetHeight(15)
+	fs:SetWidth(Fishbringer:GetWidth() - 10)
+	fs:SetFont(FONT, 12)
+	fs:SetWordWrap(false)
+	fs:SetShadowOffset(1, -1)
+	fs:SetJustifyH(db[char].alignment)
+	fs:SetPoint("TOP", relativeTo, "BOTTOM", 0, 0)
+	return fs
+end
+
 local function InitializeFrame()
 	-- Frame madness
 	if Fishbringer then
@@ -642,27 +659,14 @@ local function InitializeFrame()
 	catchRate:SetPoint("TOP", Fishbringer.zoneInfo, "BOTTOM", 0, 0)
 	catchRate:SetJustifyH(db[char].alignment)
 	catchRate:SetFont(FONT, 14)
+	catchRate:SetWordWrap(false)
 	catchRate:SetShadowOffset(1, -1)
 	Fishbringer.catchRate = catchRate
 
-	local content = Fishbringer:CreateFontString(nil, "OVERLAY")
-	content:SetHeight(30)
-	content:SetWidth(Fishbringer:GetWidth() - 10)
-	content:SetFont(FONT, 12)
-	content:SetWordWrap(false)
-	content:SetShadowOffset(1, -1)
-	content:SetJustifyH(db[char].alignment)
-	content:SetPoint("TOP", Fishbringer.catchRate, "BOTTOM", 0, 0)
-	Fishbringer.content = content
-
-	local fishCount = Fishbringer:CreateFontString(nil, "OVERLAY")
-	fishCount:SetHeight(15)
-	fishCount:SetWidth(Fishbringer:GetWidth() - 10)
-	fishCount:SetFont(FONT, 12)
-	fishCount:SetShadowOffset(1, -1)
-	fishCount:SetJustifyH(db[char].alignment)
-	fishCount:SetPoint("TOP", Fishbringer.content, "BOTTOM", 0, -7)
-	Fishbringer.fishCount = fishCount
+	Fishbringer.content = createTextLine(Fishbringer.catchRate)
+	Fishbringer.fishNeeded = createTextLine(Fishbringer.content)
+	Fishbringer.fishCount = createTextLine(Fishbringer.content)
+	Fishbringer.fishCount:SetPoint("TOP", Fishbringer.fishNeeded, "BOTTOM", 0, -7)
 
 	if not db[char].isFishCountShown then
 		Fishbringer.fishCount:Hide()
